@@ -1,34 +1,54 @@
-const callClaude = (payload) => {
+import { getAISettings } from "./aiSettingsService";
+
+const isCreditError = (err) => {
+  const msg = err?.message?.toLowerCase() || "";
+  return (
+    msg.includes("credit balance") ||
+    msg.includes("insufficient_quota") ||
+    msg.includes("exceeded your current quota") ||
+    msg.includes("billing_hard_limit_reached") ||
+    msg.includes("too low to access")
+  );
+};
+
+const callAI = async (prompt, maxTokens = 1024) => {
+  const { provider, model, apiKey } = await getAISettings();
+
+  console.log("[AI] callAI →", { provider, model, hasKey: !!apiKey, maxTokens });
+
+  if (!apiKey) {
+    console.warn("[AI] API key belum dikonfigurasi.");
+    throw new Error("API key belum dikonfigurasi. Silakan atur di Settings.");
+  }
+
   return new Promise((resolve, reject) => {
     chrome.runtime.sendMessage(
-      {
-        type: "CLAUDE_API",
-        apiKey: import.meta.env.VITE_CLAUDE_API_KEY,
-        payload,
-      },
+      { type: "AI_API", provider, model, apiKey, prompt, maxTokens },
       (response) => {
         if (chrome.runtime.lastError) {
+          console.error("[AI] runtime.lastError:", chrome.runtime.lastError.message);
           return reject(new Error(chrome.runtime.lastError.message));
         }
-        if (!response.ok) {
-          return reject(new Error(`Claude API error: ${response.error}`));
+        if (!response) {
+          console.error("[AI] Tidak ada response dari background script.");
+          return reject(new Error("Tidak ada response dari background script."));
         }
-        resolve(response.data);
-      },
+        if (!response.ok) {
+          console.error("[AI] API error:", response.error);
+          return reject(new Error(`AI error: ${response.error}`));
+        }
+        console.log("[AI] Response OK, panjang teks:", response.text?.length);
+        resolve(response.text);
+      }
     );
   });
 };
 
 export const categorizeComment = async (commentText, categories) => {
   const categoryNames = categories.map((c) => c.name).join(", ");
-
-  const data = await callClaude({
-    model: "claude-sonnet-4-20250514",
-    max_tokens: 100,
-    messages: [
-      {
-        role: "user",
-        content: `You are an assistant that helps categorize YouTube comments.
+  try {
+    const text = await callAI(
+      `You are an assistant that helps categorize YouTube comments.
 
 Available categories: ${categoryNames}
 
@@ -37,30 +57,23 @@ Comment: "${commentText}"
 Determine the most appropriate category for the comment above.
 Reply ONLY with the name of one of the available categories, with no additional explanation.
 If none of the categories fit, reply "None".`,
-      },
-    ],
-  });
-
-  return data.content[0].text.trim();
+      100
+    );
+    return text.trim();
+  } catch (err) {
+    if (isCreditError(err)) return "None";
+    throw err;
+  }
 };
 
 export const detectJudolComments = async (comments) => {
   if (comments.length === 0) return [];
-
   const commentList = comments
-    .map((c) => {
-      const text = c.snippet.topLevelComment.snippet.textDisplay;
-      return `ID: ${c.id}\nText: ${text}`;
-    })
+    .map((c) => `ID: ${c.id}\nText: ${c.snippet.topLevelComment.snippet.textDisplay}`)
     .join("\n\n");
-
-  const data = await callClaude({
-    model: "claude-sonnet-4-20250514",
-    max_tokens: 1024,
-    messages: [
-      {
-        role: "user",
-        content: `You are a content moderation assistant for a YouTube channel. Your task is to identify comments that promote or contain online gambling (judol / judi online) content.
+  try {
+    const text = await callAI(
+      `You are a content moderation assistant for a YouTube channel. Your task is to identify comments that promote or contain online gambling (judol / judi online) content.
 
 Gambling-related indicators include: slot games, casino, betting, jackpot, scatter, maxwin, gacor, JP, RTP, links to gambling sites, referral codes for gambling platforms, or any promotional text for gambling services. This includes comments in Indonesian, English, or any mixed language.
 
@@ -71,31 +84,23 @@ ${commentList}
 Return ONLY a valid JSON array of the IDs that contain gambling/judol content. Example: ["id1", "id2"]
 If none are found, return an empty array: []
 No explanation, no markdown, just the JSON array.`,
-      },
-    ],
-  });
-
-  const raw = data.content[0].text.trim();
-  return JSON.parse(raw);
+      1024
+    );
+    return JSON.parse(text.trim());
+  } catch (err) {
+    if (isCreditError(err)) return [];
+    throw err;
+  }
 };
 
 export const detectToxicComments = async (comments) => {
   if (comments.length === 0) return {};
-
   const commentList = comments
-    .map((c) => {
-      const text = c.snippet.topLevelComment.snippet.textDisplay;
-      return `ID: ${c.id}\nText: ${text}`;
-    })
+    .map((c) => `ID: ${c.id}\nText: ${c.snippet.topLevelComment.snippet.textDisplay}`)
     .join("\n\n");
-
-  const data = await callClaude({
-    model: "claude-sonnet-4-20250514",
-    max_tokens: 2048,
-    messages: [
-      {
-        role: "user",
-        content: `You are a content moderation AI for a YouTube channel. Analyze each comment and detect toxic content.
+  try {
+    const text = await callAI(
+      `You are a content moderation AI for a YouTube channel. Analyze each comment and detect toxic content.
 
 Toxic types:
 - "spam": Promotional spam, repetitive messages, irrelevant links, self-promotion
@@ -111,22 +116,20 @@ Return ONLY a valid JSON object mapping comment IDs to their toxic type. Include
 Example: {"id1": "spam", "id2": "judol", "id3": "hate_speech"}
 If none found, return: {}
 No explanation, no markdown, just the JSON object.`,
-      },
-    ],
-  });
-
-  const raw = data.content[0].text.trim();
-  return JSON.parse(raw);
+      2048
+    );
+    return JSON.parse(text.trim());
+  } catch (err) {
+    if (isCreditError(err)) return {};
+    throw err;
+  }
 };
 
 export const generateSmartReplies = async (commentText) => {
-  const data = await callClaude({
-    model: "claude-sonnet-4-20250514",
-    max_tokens: 512,
-    messages: [
-      {
-        role: "user",
-        content: `You are helping a YouTube content creator reply to comments on their channel.
+  console.log("[AI] generateSmartReplies → comment:", commentText.slice(0, 80));
+  try {
+    const text = await callAI(
+      `You are helping a YouTube content creator reply to comments on their channel.
 
 Comment: "${commentText}"
 
@@ -139,28 +142,31 @@ Generate exactly 3 natural reply options that:
 
 Return ONLY a valid JSON array of exactly 3 strings. No explanation, no markdown, no code blocks.
 Example: ["Reply 1", "Reply 2", "Reply 3"]`,
-      },
-    ],
-  });
-
-  const raw = data.content[0].text.trim();
-  return JSON.parse(raw);
+      512
+    );
+    const parsed = JSON.parse(text.trim());
+    console.log("[AI] generateSmartReplies → parsed:", parsed);
+    return parsed;
+  } catch (err) {
+    if (isCreditError(err)) {
+      console.warn("[AI] Credit habis, smart reply diabaikan.");
+      return [];
+    }
+    console.error("[AI] generateSmartReplies error:", err.message);
+    throw err;
+  }
 };
 
 export const categorizeAllComments = async (comments, categories) => {
   const results = {};
-
   for (const comment of comments) {
     const commentText = comment.snippet.topLevelComment.snippet.textDisplay;
-    const commentId = comment.id;
     try {
-      const category = await categorizeComment(commentText, categories);
-      results[commentId] = category;
+      results[comment.id] = await categorizeComment(commentText, categories);
     } catch (err) {
-      console.error(`Failed to categorize comment ${commentId}:`, err);
-      results[commentId] = "Error";
+      console.error(`Failed to categorize comment ${comment.id}:`, err);
+      results[comment.id] = "Error";
     }
   }
-
   return results;
 };

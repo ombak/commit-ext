@@ -2,7 +2,8 @@ import { useState, useEffect } from "react";
 import { logout } from "../services/authService";
 import { getKeywords, addKeywords, removeKeyword } from "../services/keywordService";
 import { getActiveProject } from "../services/quotaService";
-import { LogOut, Shield, Info, Filter, X, RefreshCw } from "lucide-react";
+import { getAISettings, saveAISettings, AI_PROVIDERS } from "../services/aiSettingsService";
+import { LogOut, Shield, Info, Filter, X, RefreshCw, Bot, Eye, EyeOff, ExternalLink, Check } from "lucide-react";
 
 function Settings({ setIsLoggedIn }) {
   const [loading, setLoading] = useState(false);
@@ -10,13 +11,39 @@ function Settings({ setIsLoggedIn }) {
   const [keywordInput, setKeywordInput] = useState("");
   const [activeProject, setActiveProject] = useState(1);
 
+  const [aiProvider, setAiProvider] = useState("anthropic");
+  const [aiModel, setAiModel] = useState("");
+  const [aiApiKey, setAiApiKey] = useState("");
+  const [showApiKey, setShowApiKey] = useState(false);
+  const [aiSaved, setAiSaved] = useState(false);
+
+  const selectedProvider = AI_PROVIDERS.find((p) => p.id === aiProvider);
+
   useEffect(() => {
     getActiveProject().then(setActiveProject);
+    getAISettings().then(({ provider, model, apiKey }) => {
+      setAiProvider(provider);
+      setAiModel(model);
+      setAiApiKey(apiKey);
+    });
   }, []);
 
   useEffect(() => {
     getKeywords().then(setKeywords);
   }, []);
+
+  const handleProviderChange = (newProvider) => {
+    setAiProvider(newProvider);
+    const provider = AI_PROVIDERS.find((p) => p.id === newProvider);
+    setAiModel(provider?.models[0]?.id || "");
+    setAiSaved(false);
+  };
+
+  const handleSaveAI = async () => {
+    await saveAISettings({ provider: aiProvider, model: aiModel, apiKey: aiApiKey });
+    setAiSaved(true);
+    setTimeout(() => setAiSaved(false), 2000);
+  };
 
   const handleLogout = async () => {
     if (!confirm("Are you sure you want to sign out?")) return;
@@ -75,6 +102,181 @@ function Settings({ setIsLoggedIn }) {
         </p>
       </div>
 
+      {/* AI Configuration */}
+      <div
+        style={{
+          background: "var(--surface)",
+          border: "1px solid var(--border)",
+          borderRadius: "16px",
+          overflow: "hidden",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "12px",
+            padding: "14px 16px",
+            borderBottom: "1px solid var(--border)",
+          }}
+        >
+          <Bot size={16} color="var(--ai)" strokeWidth={1.8} />
+          <div>
+            <p style={{ fontSize: "13px", color: "var(--text-primary)", fontWeight: "500" }}>
+              AI Configuration
+            </p>
+            <p style={{ fontSize: "11px", color: "var(--text-muted)" }}>
+              Choose your AI provider and enter your API key
+            </p>
+          </div>
+        </div>
+
+        <div style={{ padding: "14px 16px", display: "flex", flexDirection: "column", gap: "12px" }}>
+          {/* Provider */}
+          <div>
+            <p style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "6px", fontWeight: "500" }}>
+              Provider
+            </p>
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              {AI_PROVIDERS.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => handleProviderChange(p.id)}
+                  style={{
+                    padding: "6px 12px",
+                    borderRadius: "8px",
+                    fontSize: "12px",
+                    fontWeight: "500",
+                    cursor: "pointer",
+                    fontFamily: "DM Sans, sans-serif",
+                    border: aiProvider === p.id ? "1.5px solid var(--ai)" : "1.5px solid var(--border)",
+                    background: aiProvider === p.id ? "var(--ai-soft)" : "var(--bg)",
+                    color: aiProvider === p.id ? "var(--ai)" : "var(--text-secondary)",
+                    transition: "all 0.15s ease",
+                  }}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Model */}
+          <div>
+            <p style={{ fontSize: "11px", color: "var(--text-muted)", marginBottom: "6px", fontWeight: "500" }}>
+              Model
+            </p>
+            <select
+              value={aiModel}
+              onChange={(e) => { setAiModel(e.target.value); setAiSaved(false); }}
+              style={{
+                width: "100%",
+                padding: "8px 10px",
+                borderRadius: "8px",
+                border: "1px solid var(--border)",
+                background: "var(--bg)",
+                color: "var(--text-primary)",
+                fontSize: "12px",
+                fontFamily: "DM Sans, sans-serif",
+                outline: "none",
+              }}
+            >
+              {selectedProvider?.models.map((m) => (
+                <option key={m.id} value={m.id}>{m.name}</option>
+              ))}
+            </select>
+          </div>
+
+          {/* API Key */}
+          <div>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
+              <p style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: "500" }}>
+                {selectedProvider?.keyLabel || "API Key"}
+              </p>
+              {selectedProvider?.keyUrl && (
+                <a
+                  href={selectedProvider.keyUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: "3px",
+                    fontSize: "11px",
+                    color: "var(--ai)",
+                    textDecoration: "none",
+                  }}
+                >
+                  Get API Key <ExternalLink size={10} />
+                </a>
+              )}
+            </div>
+            <div style={{ position: "relative" }}>
+              <input
+                type={showApiKey ? "text" : "password"}
+                value={aiApiKey}
+                onChange={(e) => { setAiApiKey(e.target.value); setAiSaved(false); }}
+                placeholder="Paste your API key here"
+                style={{
+                  width: "100%",
+                  padding: "8px 36px 8px 10px",
+                  borderRadius: "8px",
+                  border: "1px solid var(--border)",
+                  background: "var(--bg)",
+                  color: "var(--text-primary)",
+                  fontSize: "12px",
+                  fontFamily: "DM Mono, monospace",
+                  outline: "none",
+                  boxSizing: "border-box",
+                }}
+              />
+              <button
+                onClick={() => setShowApiKey((v) => !v)}
+                style={{
+                  position: "absolute",
+                  right: "8px",
+                  top: "50%",
+                  transform: "translateY(-50%)",
+                  background: "none",
+                  border: "none",
+                  cursor: "pointer",
+                  color: "var(--text-muted)",
+                  display: "flex",
+                  alignItems: "center",
+                  padding: 0,
+                }}
+              >
+                {showApiKey ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+            </div>
+          </div>
+
+          {/* Save button */}
+          <button
+            onClick={handleSaveAI}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "6px",
+              width: "100%",
+              padding: "9px",
+              background: aiSaved ? "var(--success-soft)" : "var(--ai-soft)",
+              color: aiSaved ? "var(--success)" : "var(--ai)",
+              border: `1px solid ${aiSaved ? "var(--success)" : "var(--ai)"}`,
+              borderRadius: "10px",
+              fontSize: "13px",
+              fontWeight: "500",
+              cursor: "pointer",
+              fontFamily: "DM Sans, sans-serif",
+              transition: "all 0.2s ease",
+            }}
+          >
+            {aiSaved ? <><Check size={14} /> Saved</> : "Save AI Settings"}
+          </button>
+        </div>
+      </div>
+
       {/* Keyword Filter */}
       <div
         style={{
@@ -84,7 +286,6 @@ function Settings({ setIsLoggedIn }) {
           overflow: "hidden",
         }}
       >
-        {/* Section header */}
         <div
           style={{
             display: "flex",
@@ -96,13 +297,7 @@ function Settings({ setIsLoggedIn }) {
         >
           <Filter size={16} color="var(--text-muted)" strokeWidth={1.8} />
           <div>
-            <p
-              style={{
-                fontSize: "13px",
-                color: "var(--text-primary)",
-                fontWeight: "500",
-              }}
-            >
+            <p style={{ fontSize: "13px", color: "var(--text-primary)", fontWeight: "500" }}>
               Keyword Filter
             </p>
             <p style={{ fontSize: "11px", color: "var(--text-muted)" }}>
@@ -111,7 +306,6 @@ function Settings({ setIsLoggedIn }) {
           </div>
         </div>
 
-        {/* Input */}
         <div
           style={{
             padding: "12px 16px",
@@ -159,16 +353,8 @@ function Settings({ setIsLoggedIn }) {
           </p>
         </div>
 
-        {/* Keywords list */}
         {keywords.length > 0 && (
-          <div
-            style={{
-              padding: "10px 16px 14px",
-              display: "flex",
-              flexWrap: "wrap",
-              gap: "6px",
-            }}
-          >
+          <div style={{ padding: "10px 16px 14px", display: "flex", flexWrap: "wrap", gap: "6px" }}>
             {keywords.map((kw) => (
               <span
                 key={kw}

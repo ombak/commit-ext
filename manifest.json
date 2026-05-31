@@ -1,13 +1,17 @@
 {
   "manifest_version": 3,
   "name": "ComYet - Youtube Comment Manager",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAwJVj8cBlrWaj0CILGbVcCRB9IpY5Jriil6R5g6rAMRku+EWg+k/eGwSiOKkJXEOlp/XDugohIgB58J2qfL1hwX//Ah4dbi6KPVvj7F05y1mFIq0h55sjsPXGKwpI/1k27sfhHonrNCfmDH8oIIlgey5PP60qxwfOlb07fIdO96J6kJuCrcbM1O+24FjWEi8jgd1SMJ+D9VpbxSVEo5xvkmGOxkC601CYKurACNmrJsuUGyfZ99bkdGHUJsSHF+c4gC9kt+mzGQd3Tm3u4WSLxiHk/gay8HHcxihUKllFBomJf1L8jsVhTs5HXmZuXEEY3N7iaTT/CVTAruIR/Y7YOQIDAQAB",
   "version": "1.0.0",
   "description": "Your channel, your rules. Automatically detect and remove spam, gambling links, hate speech, and toxic comments — powered by AI.",
   "permissions": ["identity", "storage", "sidePanel"],
   "host_permissions": [
     "https://www.googleapis.com/*",
     "https://youtube.googleapis.com/*",
-    "https://api.anthropic.com/*"
+    "https://oauth2.googleapis.com/*",
+    "https://generativelanguage.googleapis.com/*",
+    "https://api.anthropic.com/*",
+    "https://api.openai.com/*"
   ],
   "side_panel": {
     "default_path": "sidepanel.html"
@@ -20,6 +24,7 @@
   },
   "action": {
     "default_title": "ComYet Youtube Comment Manager",
+    "default_popup": "sidepanel.html",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
@@ -29,9 +34,5 @@
   },
   "background": {
     "service_worker": "background.js"
-  },
-  "oauth2": {
-    "client_id": "190924180799-1resujhaom777brp4bbmtkn37rr4u38b.apps.googleusercontent.com",
-    "scopes": ["https://www.googleapis.com/auth/youtube.force-ssl"]
   }
 }

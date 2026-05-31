@@ -156,6 +156,15 @@ function CommentManager() {
   const [keywords, setKeywords] = useState([]);
   const [showKeywordOnly, setShowKeywordOnly] = useState(false);
 
+  // Sync keywords from storage whenever storage changes
+  useEffect(() => {
+    const onStorageChange = (changes) => {
+      if (changes.keywords) setKeywords(changes.keywords.newValue || []);
+    };
+    chrome.storage.onChanged.addListener(onStorageChange);
+    return () => chrome.storage.onChanged.removeListener(onStorageChange);
+  }, []);
+
   // Fetch videos & categories
   useEffect(() => {
     const fetchData = async () => {
@@ -474,7 +483,10 @@ function CommentManager() {
 
   const handleSmartReply = async (comment) => {
     const commentId = comment.id;
+    console.log("[SmartReply] Dipanggil untuk comment:", commentId);
+
     if (aiUsage.smartReply >= AI_SMART_REPLY_LIMIT) {
+      console.warn("[SmartReply] Limit harian tercapai:", aiUsage.smartReply, "/", AI_SMART_REPLY_LIMIT);
       setError(`Smart Reply limit reached (${AI_SMART_REPLY_LIMIT}/day). Resets tomorrow.`);
       return;
     }
@@ -489,11 +501,17 @@ function CommentManager() {
       const updatedUsage = await incrementAIUsage("smartReply");
       setAiUsage(updatedUsage);
       const commentText = decodeHtml(comment.snippet.topLevelComment.snippet.textDisplay);
+      console.log("[SmartReply] Memanggil AI untuk teks:", commentText.slice(0, 80));
       const suggestions = await generateSmartReplies(commentText);
+      console.log("[SmartReply] Suggestions diterima:", suggestions);
+      if (!suggestions || suggestions.length === 0) {
+        console.warn("[SmartReply] Suggestions kosong, kemungkinan credit habis.");
+        return;
+      }
       setSmartReplySuggestions({ commentId, suggestions });
     } catch (err) {
+      console.error("[SmartReply] Error:", err.message);
       setError("Failed to generate reply suggestions.");
-      console.error(err);
     } finally {
       setLoadingSmartReply(null);
     }

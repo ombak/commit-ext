@@ -27,13 +27,35 @@
     --success-soft: #f0fdf4;
 }
 
+html {
+    height: 600px;
+}
+
 body {
     width: 400px;
-    min-height: 100vh;
+    height: 600px;
     font-family: "DM Sans", sans-serif;
     background-color: var(--bg);
     color: var(--text-primary);
     -webkit-font-smoothing: antialiased;
+}
+
+#root {
+    height: 100%;
+}
+
+.app-container {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+}
+
+.app-content {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    min-height: 0;
 }
 
 ::-webkit-scrollbar {

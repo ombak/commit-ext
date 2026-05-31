@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   HashRouter as Router,
   Routes,
@@ -12,15 +12,25 @@ import Analytics from "./pages/Analytics";
 import Settings from "./pages/Settings";
 import Login from "./pages/Login";
 import Navbar from "./components/Navbar";
+import { getAuthToken } from "./services/authService";
 
 function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
+  const [isChecking, setIsChecking] = useState(true);
+
+  useEffect(() => {
+    getAuthToken()
+      .then(() => setIsLoggedIn(true))
+      .catch(() => {})
+      .finally(() => setIsChecking(false));
+  }, []);
+
+  if (isChecking) return null;
 
   return (
     <Router>
-      <div className="flex flex-col h-screen bg-gray-50">
-        {isLoggedIn && <Navbar />}
-        <div className="flex-1 overflow-y-auto">
+      <div className="app-container">
+        <div className="app-content">
           <Routes>
             <Route
               path="/"
@@ -60,6 +70,7 @@ function App() {
             />
           </Routes>
         </div>
+        {isLoggedIn && <Navbar />}
       </div>
     </Router>
   );

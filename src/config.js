@@ -4,7 +4,7 @@
  */
 export const OAUTH_CLIENTS = {
   project1:
-    "190924180799-1resujhaom777brp4bbmtkn37rr4u38b.apps.googleusercontent.com",
+    "190924180799-mgfd0fnjof4pudrei7pp0lths60nmlrf.apps.googleusercontent.com",
   project2:
     "814707909036-4uri7dqebm7hi4917a3r818ib8537ucr.apps.googleusercontent.com",
 };
