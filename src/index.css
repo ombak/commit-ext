@@ -1,0 +1,50 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=DM+Mono:wght@400;500&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+:root {
+    --bg: #f8f7f4;
+    --surface: #ffffff;
+    --surface-2: #f2f1ee;
+    --border: #e8e6e1;
+    --text-primary: #1a1916;
+    --text-secondary: #6b6860;
+    --text-muted: #a8a49e;
+    --accent: #e63946;
+    --accent-hover: #c1121f;
+    --accent-soft: #fdf0f1;
+    --ai: #7c3aed;
+    --ai-soft: #f3f0ff;
+    --success: #16a34a;
+    --success-soft: #f0fdf4;
+}
+
+body {
+    width: 400px;
+    min-height: 100vh;
+    font-family: "DM Sans", sans-serif;
+    background-color: var(--bg);
+    color: var(--text-primary);
+    -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar {
+    width: 4px;
+}
+
+::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+    background: var(--border);
+    border-radius: 999px;
+}
